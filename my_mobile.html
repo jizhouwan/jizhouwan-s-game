@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>移动端跑酷游戏</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: linear-gradient(#87CEEB, #f0f0f0);
+            font-family: Arial, sans-serif;
+            height: 100vh;
+            overflow: hidden;
+        }
+        #score {
+            font-size: 5vw;
+            color: #333;
+            margin-bottom: 2vh;
+        }
+        #gameCanvas {
+            border: 2px solid #333;
+            background: #87CEEB;
+            width: 90vw;
+            height: 45vh;
+            max-width: 800px;
+            max-height: 400px;
+            touch-action: none;
+        }
+        #startBtn {
+            padding: 2vh 4vw;
+            font-size: 4vw;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            margin-top: 2vh;
+        }
+        #startBtn:hover {
+            background: #45a049;
+        }
+    </style>
+</head>
+<body>
+    <div id="score">得分: 0</div>
+    <canvas id="gameCanvas"></canvas>
+    <button id="startBtn">开始游戏</button>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const scoreElement = document.getElementById('score');
+        const startBtn = document.getElementById('startBtn');
+
+        function resizeCanvas() {
+            canvas.width = canvas.clientWidth;
+            canvas.height = canvas.clientHeight;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        let gameRunning = false;
+        let score = 0;
+        let frameCount = 0;
+
+        const player = {
+            x: 100,
+            y: 0,
+            width: 40,
+            height: 60,
+            velocityY: 0,
+            jumpPower: -15,
+            gravity: 0.8,
+            color: '#FF6B6B'
+        };
+
+        const obstacles = [];
+        const obstacleConfig = {
+            width: 30,
+            height: 50,
+            speed: 5,
+            spawnRate: 90,
+            color: '#4ECDC4'
+        };
+
+        function drawPlayer() {
+            ctx.fillStyle = player.color;
+            ctx.fillRect(player.x, player.y, player.width, player.height);
+            ctx.fillStyle = 'white';
+            ctx.fillRect(player.x + 10, player.y + 15, 8, 8);
+            ctx.fillRect(player.x + 22, player.y + 15, 8, 8);
+            ctx.fillStyle = 'black';
+            ctx.fillRect(player.x + 12, player.y + 17, 4, 4);
+            ctx.fillRect(player.x + 24, player.y + 17, 4, 4);
+        }
+
+        function drawObstacles() {
+            obstacles.forEach(obstacle => {
+                ctx.fillStyle = obstacle.color;
+                ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
+            });
+        }
+
+        function spawnObstacle() {
+            const height = Math.random() * 20 + obstacleConfig.height;
+            const y = canvas.height - height - 10;
+            obstacles.push({
+                x: canvas.width,
+                y: y,
+                width: obstacleConfig.width,
+                height: height,
+                color: obstacleConfig.color
+            });
+        }
+
+        function updatePlayer() {
+            player.velocityY += player.gravity;
+            player.y += player.velocityY;
+            const groundY = canvas.height - player.height - 10;
+            if (player.y >= groundY) {
+                player.y = groundY;
+                player.velocityY = 0;
+            }
+        }
+
+        function updateObstacles() {
+            obstacles.forEach((obstacle, index) => {
+                obstacle.x -= obstacleConfig.speed;
+                if (obstacle.x + obstacle.width < 0) {
+                    obstacles.splice(index, 1);
+                    score += 10;
+                    scoreElement.textContent = `得分: ${score}`;
+                }
+            });
+        }
+
+        function checkCollision() {
+            for (const obstacle of obstacles) {
+                if (
+                    player.x < obstacle.x + obstacle.width &&
+                    player.x + player.width > obstacle.x &&
+                    player.y < obstacle.y + obstacle.height &&
+                    player.y + player.height > obstacle.y
+                ) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        function gameOver() {
+            gameRunning = false;
+            alert(`游戏结束！最终得分: ${score}`);
+            score = 0;
+            frameCount = 0;
+            obstacles.length = 0;
+            player.y = canvas.height - player.height - 10;
+            player.velocityY = 0;
+            scoreElement.textContent = `得分: ${score}`;
+            startBtn.disabled = false;
+        }
+
+        function gameLoop() {
+            if (!gameRunning) return;
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            ctx.fillStyle = '#96CEB4';
+            ctx.fillRect(0, canvas.height - 10, canvas.width, 10);
+            updatePlayer();
+            updateObstacles();
+            drawPlayer();
+            drawObstacles();
+            frameCount++;
+            if (frameCount % obstacleConfig.spawnRate === 0) {
+                spawnObstacle();
+            }
+            if (checkCollision()) {
+                gameOver();
+                return;
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function jump() {
+            if (player.y === canvas.height - player.height - 10) {
+                player.velocityY = player.jumpPower;
+            }
+        }
+
+        // 键盘、鼠标、触摸均支持跳跃
+        document.addEventListener('keydown', (e) => {
+            if (gameRunning && e.code === 'Space') jump();
+        });
+        canvas.addEventListener('click', () => { if (gameRunning) jump(); });
+        canvas.addEventListener('touchstart', () => { if (gameRunning) jump(); });
+
+        startBtn.addEventListener('click', () => {
+            gameRunning = true;
+            startBtn.disabled = true;
+            resizeCanvas();
+            player.y = canvas.height - player.height - 10;
+            gameLoop();
+        });
+    </script>
+</body>
+</html>
